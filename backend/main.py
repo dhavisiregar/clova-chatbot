@@ -18,8 +18,6 @@ if not API_KEY:
 
 client = anthropic.Anthropic(api_key=API_KEY)
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent.parent))
-HISTORY_FILE = DATA_DIR / "chat_history.json"
 SYSTEM_PROMPT = "Kamu adalah asisten yang helpful dan ramah. Jawab dengan jelas dan natural."
 
 _default_origins = "http://localhost:5173,http://localhost:3000"
@@ -34,17 +32,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# In-memory chat history (resets on server restart)
+_history: list = []
+
 
 def load_history() -> list:
-    if HISTORY_FILE.exists():
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return []
+    return list(_history)
 
 
 def save_history(history: list):
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(history, f, ensure_ascii=False, indent=2)
+    global _history
+    _history = list(history)
 
 
 @app.get("/history")
@@ -112,9 +110,7 @@ async def chat(
         user_content = message
         save_text = message
 
-    # Simpan versi teks ke history file (tanpa base64)
     history.append({"role": "user", "content": save_text})
-    # Kirim ke Claude dengan gambar (jika ada) di pesan terakhir
     messages_for_api = history[:-1] + [{"role": "user", "content": user_content}]
 
     async def stream_response() -> AsyncIterator[str]:
