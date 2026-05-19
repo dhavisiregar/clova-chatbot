@@ -18,31 +18,29 @@ if not API_KEY:
 
 client = anthropic.Anthropic(api_key=API_KEY)
 
+HISTORY_FILE = Path(__file__).parent.parent / "chat_history.json"
 SYSTEM_PROMPT = "Kamu adalah asisten yang helpful dan ramah. Jawab dengan jelas dan natural."
-
-_default_origins = "http://localhost:5173,http://localhost:3000"
-ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", _default_origins).split(",")
 
 app = FastAPI(title="Chatbot API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# In-memory chat history (resets on server restart)
-_history: list = []
-
 
 def load_history() -> list:
-    return list(_history)
+    if HISTORY_FILE.exists():
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
 
 
 def save_history(history: list):
-    global _history
-    _history = list(history)
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(history, f, ensure_ascii=False, indent=2)
 
 
 @app.get("/history")
